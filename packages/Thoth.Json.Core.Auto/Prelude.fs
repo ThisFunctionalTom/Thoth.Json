@@ -209,6 +209,15 @@ module internal Prelude =
             else
                 None
 
+        let (|NullableType|_|) (ty: Type) =
+            if
+                ty.IsGenericType
+                && ty.GetGenericTypeDefinition() = typedefof<Nullable<_>>
+            then
+                Some(ty.GetGenericArguments()[0])
+            else
+                None
+
         let (|ListType|_|) (ty: Type) =
             if
                 ty.IsGenericType

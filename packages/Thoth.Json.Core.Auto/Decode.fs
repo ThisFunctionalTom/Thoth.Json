@@ -28,6 +28,30 @@ module Decode =
                 =
                 Decode.losslessOption x
 
+            static member Nullable<'t
+                when 't: struct and 't :> ValueType and 't: (new: unit -> 't)>
+                (x: Decoder<'t>)
+                : Decoder<Nullable<'t>>
+                =
+                Decode.lossyOption x
+                |> Decode.map (fun maybeValue ->
+                    match maybeValue with
+                    | Some value -> Nullable value
+                    | None -> Nullable()
+                )
+
+            static member NullableLossless<'t
+                when 't: struct and 't :> ValueType and 't: (new: unit -> 't)>
+                (x: Decoder<'t>)
+                : Decoder<Nullable<'t>>
+                =
+                Decode.losslessOption x
+                |> Decode.map (fun maybeValue ->
+                    match maybeValue with
+                    | Some value -> Nullable value
+                    | None -> Nullable()
+                )
+
             static member List<'t>(x: Decoder<'t>) : Decoder<'t list> =
                 Decode.list x
 
@@ -201,6 +225,11 @@ module Decode =
                 let private invokeOptionLossless =
                     makeCachedInvoker "OptionLossless"
 
+                let private invokeNullable = makeCachedInvoker "Nullable"
+
+                let private invokeNullableLossless =
+                    makeCachedInvoker "NullableLossless"
+
                 let private invokeList = makeCachedInvoker "List"
                 let private invokeArray = makeCachedInvoker "Array"
                 let private invokeSeq = makeCachedInvoker "Seq"
@@ -232,6 +261,17 @@ module Decode =
                         Decode.losslessOption (unbox decoder) |> box
                     else
                         Decode.lossyOption (unbox decoder) |> box
+
+                let inline nullable
+                    (lossless: bool)
+                    (innerType: Type)
+                    (decoder: obj)
+                    : obj
+                    =
+                    if lossless then
+                        DecodeHelpers.NullableLossless(unbox decoder) |> box
+                    else
+                        DecodeHelpers.Nullable(unbox decoder) |> box
 
                 let inline list (innerType: Type) (decoder: obj) : obj =
                     Decode.list (unbox decoder) |> box
@@ -355,6 +395,17 @@ module Decode =
                         invokeOptionLossless innerType [| decoder |]
                     else
                         invokeOption innerType [| decoder |]
+
+                let nullable
+                    (lossless: bool)
+                    (innerType: Type)
+                    (decoder: obj)
+                    : obj
+                    =
+                    if lossless then
+                        invokeNullableLossless innerType [| decoder |]
+                    else
+                        invokeNullable innerType [| decoder |]
 
                 let list (innerType: Type) (decoder: obj) : obj =
                     invokeList innerType [| decoder |]
@@ -710,6 +761,16 @@ module Decode =
 #endif
             | OptionType inner ->
                 Decode.Generic.option
+                    losslessOption
+                    inner
+                    (generateDecoder
+                        caseStyle
+                        existingDecoders
+                        true
+                        losslessOption
+                        inner)
+            | NullableType inner ->
+                Decode.Generic.nullable
                     losslessOption
                     inner
                     (generateDecoder

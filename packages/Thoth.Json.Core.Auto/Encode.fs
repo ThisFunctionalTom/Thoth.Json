@@ -29,6 +29,36 @@ module Encode =
                     =
                     Encode.losslessOption enc
 
+                static member NullableOf<'t
+                    when 't: struct
+                    and 't :> ValueType
+                    and 't: (new: unit -> 't)>
+                    (enc: Encoder<'t>)
+                    : Encoder<Nullable<'t>>
+                    =
+                    let optionEncoder = Encode.lossyOption enc
+
+                    fun value ->
+                        if value.HasValue then
+                            optionEncoder (Some value.Value)
+                        else
+                            optionEncoder None
+
+                static member NullableOfLossless<'t
+                    when 't: struct
+                    and 't :> ValueType
+                    and 't: (new: unit -> 't)>
+                    (enc: Encoder<'t>)
+                    : Encoder<Nullable<'t>>
+                    =
+                    let optionEncoder = Encode.losslessOption enc
+
+                    fun value ->
+                        if value.HasValue then
+                            optionEncoder (Some value.Value)
+                        else
+                            optionEncoder None
+
                 static member Lazily<'t>(enc: Lazy<Encoder<'t>>) : Encoder<'t> =
                     Encode.lazily enc
 
@@ -169,6 +199,11 @@ module Encode =
             let private invokeOptionOfLossless =
                 makeCachedInvoker "OptionOfLossless"
 
+            let private invokeNullableOf = makeCachedInvoker "NullableOf"
+
+            let private invokeNullableOfLossless =
+                makeCachedInvoker "NullableOfLossless"
+
             let private invokeSeqOf = makeCachedInvoker "SeqOf"
             let private invokeListOf = makeCachedInvoker "ListOf"
             let private invokeMapOf = makeCachedInvoker2 "MapOf"
@@ -185,6 +220,12 @@ module Encode =
                     Encode.losslessOption (unbox enc)
                 else
                     Encode.lossyOption (unbox enc)
+
+            let nullableOf (lossless: bool) (innerType: Type) (enc: obj) : obj =
+                if lossless then
+                    EncodeHelpers.NullableOfLossless(unbox enc)
+                else
+                    EncodeHelpers.NullableOf(unbox enc)
 
             let seqOf (innerType: Type) (enc: obj) : obj =
                 box (fun xs -> unbox xs |> Seq.map (unbox enc) |> Encode.seq)
@@ -243,6 +284,12 @@ module Encode =
                     invokeOptionOfLossless innerType [| enc |]
                 else
                     invokeOptionOf innerType [| enc |]
+
+            let nullableOf (lossless: bool) (innerType: Type) (enc: obj) : obj =
+                if lossless then
+                    invokeNullableOfLossless innerType [| enc |]
+                else
+                    invokeNullableOf innerType [| enc |]
 
             let seqOf (innerType: Type) (enc: obj) : obj =
                 invokeSeqOf innerType [| enc |]
@@ -551,6 +598,11 @@ module Encode =
             | DateTimeOffsetType _ -> box Encode.datetimeOffset
             | OptionType innerType ->
                 Encode.Generic.optionOf losslessOption innerType (gen innerType)
+            | NullableType innerType ->
+                Encode.Generic.nullableOf
+                    losslessOption
+                    innerType
+                    (gen innerType)
             | SeqType innerType ->
                 Encode.Generic.seqOf innerType (gen innerType)
             | ListType innerType ->

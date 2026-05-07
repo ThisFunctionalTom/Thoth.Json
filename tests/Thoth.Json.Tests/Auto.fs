@@ -1408,6 +1408,90 @@ Expecting a longer array. Need index `1` but there are only `1` entries.
                     losslessJson
                     "Lossy and lossless should be different"
 
+            testCase "nullable: lossy roundtrip with value"
+            <| fun _ ->
+                let expected = Nullable 42
+
+                let encoder = Encode.Auto.generateEncoder<Nullable<int>> ()
+                let decoder = Decode.Auto.generateDecoder<Nullable<int>> ()
+
+                let json = encoder expected |> runner.Encode.toString 4
+                let actual = runner.Decode.unsafeFromString decoder json
+
+                equal expected actual
+
+            testCase "nullable: lossy roundtrip with no value"
+            <| fun _ ->
+                let expected = Nullable<int>()
+
+                let encoder = Encode.Auto.generateEncoder<Nullable<int>> ()
+                let decoder = Decode.Auto.generateDecoder<Nullable<int>> ()
+
+                let json = encoder expected |> runner.Encode.toString 4
+                let actual = runner.Decode.unsafeFromString decoder json
+
+                equal "null" json
+                equal expected actual
+
+            testCase "nullable: lossless roundtrip with value"
+            <| fun _ ->
+                let expected = Nullable 42
+
+                let encoder =
+                    Encode.Auto.generateEncoder<Nullable<int>> (
+                        losslessOption = true
+                    )
+
+                let decoder =
+                    Decode.Auto.generateDecoder<Nullable<int>> (
+                        losslessOption = true
+                    )
+
+                let json = encoder expected |> runner.Encode.toString 4
+                let actual = runner.Decode.unsafeFromString decoder json
+
+                Expect.stringContains
+                    json
+                    "\"$type\": \"option\""
+                    "Should use lossless option envelope"
+
+                equal expected actual
+
+            testCase "nullable: lossless roundtrip with no value"
+            <| fun _ ->
+                let expected = Nullable<int>()
+
+                let encoder =
+                    Encode.Auto.generateEncoder<Nullable<int>> (
+                        losslessOption = true
+                    )
+
+                let decoder =
+                    Decode.Auto.generateDecoder<Nullable<int>> (
+                        losslessOption = true
+                    )
+
+                let json = encoder expected |> runner.Encode.toString 0
+                let actual = runner.Decode.unsafeFromString decoder json
+
+                equal "{\"$type\":\"option\",\"$case\":\"none\"}" json
+                equal expected actual
+
+            testCase "nullable: works in tuples"
+            <| fun _ ->
+                let expected: Nullable<int> * string = Nullable 123, "ok"
+
+                let encoder =
+                    Encode.Auto.generateEncoder<Nullable<int> * string> ()
+
+                let decoder =
+                    Decode.Auto.generateDecoder<Nullable<int> * string> ()
+
+                let json = encoder expected |> runner.Encode.toString 4
+                let actual = runner.Decode.unsafeFromString decoder json
+
+                equal expected actual
+
             testCase "losslessOption: cached encoder works correctly"
             <| fun _ ->
                 let expected = Some "test"
